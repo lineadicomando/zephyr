@@ -63,8 +63,11 @@ EOF
 
 COPY . .
 COPY --from=assets /build/public/build ./public/build
+# Published in public/ by filament:upgrade, run by composer dump-autoload
+COPY --from=assets /build/resources/js/dist ./resources/js/dist
 
 RUN <<EOF
+set -e
 composer dump-autoload --optimize --no-dev --no-interaction
 # public/storage link (the entrypoint runs as www-data and cannot write public/)
 ln -sfn /var/www/html/storage/app/public /var/www/html/public/storage
