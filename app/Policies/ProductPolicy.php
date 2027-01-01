@@ -14,13 +14,13 @@ class ProductPolicy
     public function viewAny(User $user): bool
     {
         return app(ScopeAccessResolver::class)->hasPermissionInContext($user, 'ViewAny:Product')
-            && app(ScopeAccessResolver::class)->userHasAssignedScopes($user);
+            && app(ScopeAccessResolver::class)->userHasActiveScopes($user);
     }
 
     public function view(User $user, ?Product $model = null): bool
     {
         return app(ScopeAccessResolver::class)->hasPermissionInContext($user, 'View:Product')
-            && app(ScopeAccessResolver::class)->userHasAssignedScopes($user);
+            && app(ScopeAccessResolver::class)->userHasActiveScopes($user);
     }
 
     public function create(User $user): bool
