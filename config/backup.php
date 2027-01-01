@@ -11,6 +11,16 @@ use Spatie\Backup\Tasks\Cleanup\Strategies\DefaultStrategy;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes;
 
+/*
+ * Every backup is kept on the server and copied to the external services that
+ * are configured: FTP/FTPS when its host is set, S3 when its bucket is set.
+ */
+$disks = array_values(array_filter([
+    'local',
+    env('BACKUP_FTP_HOST') ? 'backup_ftp' : null,
+    env('BACKUP_S3_BUCKET') ? 'backup_s3' : null,
+]));
+
 return [
 
     /*
@@ -165,14 +175,12 @@ return [
             /*
              * The disk names on which the backups will be stored.
              */
-            'disks' => [
-                'local',
-            ],
+            'disks' => $disks,
 
             /*
              * Determines whether to allow backups to continue when some targets fail instead of failing completely.
              */
-            'continue_on_failure' => false,
+            'continue_on_failure' => true,
         ],
 
         /*
@@ -299,7 +307,7 @@ return [
     'monitor_backups' => [
         [
             'name' => env('APP_NAME', 'laravel-backup'),
-            'disks' => ['local'],
+            'disks' => $disks,
             'health_checks' => [
                 MaximumAgeInDays::class => 1,
                 MaximumStorageInMegabytes::class => 5000,

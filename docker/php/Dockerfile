@@ -27,10 +27,12 @@ apk add --no-cache \
     libjpeg-turbo-dev \
     libwebp-dev
 # Build tools for the extensions, removed once they are compiled
-apk add --no-cache --virtual .build-deps $PHPIZE_DEPS
+apk add --no-cache --virtual .build-deps $PHPIZE_DEPS openssl-dev
 docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp
+# FTPS for the external copies of the backups
+docker-php-ext-configure ftp --with-ftp-ssl
 # OPcache is built into PHP since 8.5
-docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip intl
+docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip intl ftp
 pecl install redis
 docker-php-ext-enable redis
 apk del .build-deps

@@ -107,3 +107,25 @@ it('reads committed data in mysql transactions so locked stock recalculations se
 arch('environment variables are only read in the config directory')
     ->expect('env')
     ->not->toBeUsedIn(['App', 'Database\Seeders']);
+
+it('copies the backups to the configured external services and always keeps them on the server', function (?string $ftpHost, ?string $bucket, array $expected) {
+    $config = configWithEnvironment('backup', ['BACKUP_FTP_HOST' => $ftpHost, 'BACKUP_S3_BUCKET' => $bucket]);
+
+    expect($config['backup']['destination']['disks'])->toBe($expected)
+        ->and($config['monitor_backups'][0]['disks'])->toBe($expected);
+})->with([
+    'unset' => [null, null, ['local']],
+    'empty' => ['', '', ['local']],
+    'ftp' => ['ftp.example.com', null, ['local', 'backup_ftp']],
+    's3' => [null, 'backups', ['local', 'backup_s3']],
+    'both' => ['ftp.example.com', 'backups', ['local', 'backup_ftp', 'backup_s3']],
+]);
+
+it('sends the backups over unencrypted ftp only on request', function (?string $value, bool $expected) {
+    expect(configWithEnvironment('filesystems', ['BACKUP_FTP_SSL' => $value])['disks']['backup_ftp']['ssl'])->toBe($expected);
+})->with([
+    'unset' => [null, true],
+    'empty' => ['', true],
+    'enabled' => ['true', true],
+    'disabled' => ['false', false],
+]);

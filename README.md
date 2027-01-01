@@ -31,7 +31,7 @@ An open-source IT asset management system built with Laravel and Filament.
 
 ### Requirements
 
-- PHP 8.5+
+- PHP 8.5+ (with the `ftp` extension)
 - Composer 2
 - Node.js 20+ and npm
 - MariaDB/MySQL (or SQLite for quick local tests)
@@ -207,6 +207,18 @@ The archive is written to `storage/app/private/<APP_NAME>/` (in Docker, inside t
 ## Backups
 
 `backup:run` runs every hour (disable with `BACKUP_ENABLED=false`) and archives the database dump, `storage/app` (uploaded files) and `.env` (needed to decrypt data encrypted with `APP_KEY`; in Docker it lives outside the container and is not included). Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives and store it outside the server: it is required to restore them.
+
+Every archive is kept on the server (`storage/app/private/<APP_NAME>/`) and can also be copied to external services, set in `.env`:
+
+| Service | Enabled by | Other variables |
+|---|---|---|
+| FTP/FTPS | `BACKUP_FTP_HOST` | `BACKUP_FTP_PORT`, `BACKUP_FTP_USERNAME`, `BACKUP_FTP_PASSWORD`, `BACKUP_FTP_ROOT` (directory), `BACKUP_FTP_SSL`, `BACKUP_FTP_PASSIVE` |
+| S3 or compatible | `BACKUP_S3_BUCKET` | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_REGION`, `BACKUP_S3_ENDPOINT` and `BACKUP_S3_USE_PATH_STYLE_ENDPOINT` (services other than AWS), `BACKUP_S3_ROOT` (prefix) |
+
+- Both can be enabled together. When a copy fails the others are still made, and the failure is notified to `BACKUP_NOTIFICATION_EMAIL`.
+- The cleanup and the monitoring apply to every copy: each service needs room for the whole retention (up to about 5 GB).
+- FTPS (explicit TLS) is the default. PHP does not verify the certificate of the FTP server, and `BACKUP_FTP_SSL=false` sends everything unencrypted: always set `BACKUP_ARCHIVE_PASSWORD` with an external copy.
+- Check the configuration with `php artisan backup:run` and `php artisan backup:list`.
 
 ## API
 
