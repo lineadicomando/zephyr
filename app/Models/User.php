@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\Scope\ScopeAccessResolver;
 use App\Traits\PreventRelatedDeletion;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasDefaultTenant;
@@ -238,11 +239,14 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
     }
 
     /**
-     * Determine whether the user belongs to at least one scope of $other.
+     * Determine whether the user has the permission in at least one of the
+     * scopes shared with $other.
      */
-    public function sharesScopeWith(User $other): bool
+    public function hasPermissionInScopeSharedWith(User $other, string $permission): bool
     {
-        return $this->scopes()->whereIn('scopes.id', $other->scopes()->select('scopes.id'))->exists();
+        return app(ScopeAccessResolver::class)
+            ->scopeIdsWithPermission($this, $permission, $other->scopes()->pluck('scopes.id'))
+            ->isNotEmpty();
     }
 
     /**
@@ -257,7 +261,8 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
     /**
      * Limit the query to the users visible to $viewer: super admins see every
-     * user, everybody else only the users sharing at least one scope.
+     * user, everybody else only the users of the scopes where they have the
+     * permission to see the users.
      */
     public function scopeVisibleTo(Builder $query, User $viewer): Builder
     {
@@ -266,7 +271,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
         }
 
         return $query->whereHas('scopes', fn (Builder $scopes): Builder => $scopes
-            ->whereIn('scopes.id', $viewer->scopes()->select('scopes.id')));
+            ->whereIn('scopes.id', app(ScopeAccessResolver::class)->scopeIdsWithPermission($viewer, 'ViewAny:User')));
     }
 
     public function preventDeletionBy()
