@@ -186,6 +186,29 @@ it('lets api users read products with a permission granted in one of their scope
     $this->getJson('/api/products')->assertForbidden();
 });
 
+it('ignores the deactivated scopes of the api users', function () {
+    $user = scopeMember($this);
+    $user->syncRolesInScope($this->scopeA->id, [roleId('user')]);
+    $this->scopeA->update(['is_active' => false]);
+    Sanctum::actingAs($user, ['products:read']);
+
+    $this->getJson('/api/products')->assertForbidden();
+
+    $user->syncRolesInScope($this->scopeB->id, [roleId('user')]);
+    Sanctum::actingAs($user->fresh(), ['products:read']);
+
+    $this->getJson('/api/products')->assertOk();
+});
+
+it('refuses the products to api users whose scopes are all deactivated', function () {
+    $user = scopeMember($this);
+    $user->givePermissionTo('ViewAny:Product');
+    Scope::query()->whereKey([$this->scopeA->id, $this->scopeB->id])->update(['is_active' => false]);
+    Sanctum::actingAs($user, ['products:read']);
+
+    $this->getJson('/api/products')->assertForbidden();
+});
+
 it('purges the role assignments of a deleted scope', function () {
     $user = scopeMember($this);
     $user->syncRolesInScope($this->scopeB->id, [roleId('admin')]);

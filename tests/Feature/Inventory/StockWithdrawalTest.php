@@ -311,3 +311,27 @@ it('deletes only draft reorder orders in bulk', function () {
     expect($draft->fresh())->toBeNull()
         ->and($received->fresh())->not->toBeNull();
 });
+
+it('lets the user role add and edit the movement items but not delete them', function () {
+    $user = User::factory()->create();
+    $user->syncRoles(['user']);
+    $user->scopes()->attach($this->scope);
+    $this->actingAs($user);
+
+    movementItemsManager($this->transfer)
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'inventory_id' => $this->inventory->id,
+            'stock' => 2,
+        ])
+        ->assertHasNoFormErrors();
+    $item = $this->transfer->movement_items()->sole();
+    movementItemsManager($this->transfer)
+        ->callAction(TestAction::make(EditAction::class)->table($item), ['stock' => 3])
+        ->assertHasNoFormErrors()
+        ->assertActionHidden(TestAction::make(DeleteAction::class)->table($item))
+        ->assertActionHidden(TestAction::make(DeleteBulkAction::class)->table()->bulk());
+
+    expect(stockAt($this->inventory, $this->positionA))->toBe(2)
+        ->and(stockAt($this->inventory, $this->positionB))->toBe(3)
+        ->and($user->can('delete', $item))->toBeFalse();
+});

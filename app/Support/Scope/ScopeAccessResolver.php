@@ -19,6 +19,15 @@ class ScopeAccessResolver
         return $user->scopes()->exists();
     }
 
+    /**
+     * The panel opens only the active scopes: a user without any of them has
+     * no access to the shared data either.
+     */
+    public function userHasActiveScopes(User $user): bool
+    {
+        return $user->scopes()->where('is_active', true)->exists();
+    }
+
     public function canAccessScope(User $user, int $scopeId): bool
     {
         if ($user->isRoot()) {
@@ -34,7 +43,7 @@ class ScopeAccessResolver
 
     /**
      * Whether the user has the permission in the current scope or, outside a
-     * scope (API, console), in any of their scopes: roles are per scope.
+     * scope (API, console), in any of their active scopes: roles are per scope.
      */
     public function hasPermissionInContext(User $user, string $permission): bool
     {
@@ -46,7 +55,7 @@ class ScopeAccessResolver
             return false;
         }
 
-        return $this->scopeIdsWithPermission($user, $permission)->isNotEmpty();
+        return $this->scopeIdsWithPermission($user, $permission, $user->scopes()->where('is_active', true)->pluck('scopes.id'))->isNotEmpty();
     }
 
     /**
