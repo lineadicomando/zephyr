@@ -60,6 +60,37 @@ return [
             'report' => false,
         ],
 
+        /*
+         * External copies of the backups, used when they are configured (see
+         * config/backup.php). FTPS is explicit FTP over TLS: PHP does not
+         * verify the certificate of the server.
+         */
+
+        'backup_ftp' => [
+            'driver' => 'ftp',
+            'host' => env('BACKUP_FTP_HOST'),
+            'port' => (int) env('BACKUP_FTP_PORT') ?: 21,
+            'username' => env('BACKUP_FTP_USERNAME'),
+            'password' => env('BACKUP_FTP_PASSWORD'),
+            'root' => (string) env('BACKUP_FTP_ROOT'),
+            'ssl' => env('BACKUP_FTP_SSL') !== false,
+            'passive' => env('BACKUP_FTP_PASSIVE') !== false,
+            'timeout' => 30,
+            'throw' => true,
+        ],
+
+        'backup_s3' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_S3_ACCESS_KEY_ID'),
+            'secret' => env('BACKUP_S3_SECRET_ACCESS_KEY'),
+            'region' => env('BACKUP_S3_REGION') ?: 'us-east-1',
+            'bucket' => env('BACKUP_S3_BUCKET'),
+            'endpoint' => env('BACKUP_S3_ENDPOINT') ?: null,
+            'use_path_style_endpoint' => (bool) env('BACKUP_S3_USE_PATH_STYLE_ENDPOINT', false),
+            'root' => (string) env('BACKUP_S3_ROOT'),
+            'throw' => true,
+        ],
+
     ],
 
     /*

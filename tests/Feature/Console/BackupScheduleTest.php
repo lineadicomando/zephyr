@@ -1,6 +1,9 @@
 <?php
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Backup\Events\BackupHasFailed;
 
 function scheduledBackupEvent(string $command): mixed
 {
@@ -44,4 +47,18 @@ it('backs up the application files and the environment file only', function () {
         storage_path('app'),
         base_path('.env'),
     ]);
+});
+
+it('keeps the backup on the server when an external copy fails', function () {
+    Storage::fake('local');
+    Event::fake([BackupHasFailed::class]);
+    // Nothing listens on the port: the connection is refused.
+    config()->set('filesystems.disks.backup_ftp', [...config('filesystems.disks.backup_ftp'), 'host' => '127.0.0.1', 'port' => 1]);
+    config()->set('backup.backup.destination.disks', ['backup_ftp', 'local']);
+    config()->set('backup.backup.source.files.include', [base_path('composer.json')]);
+
+    $this->artisan('backup:run', ['--only-files' => true, '--disable-notifications' => true])->assertSuccessful();
+
+    expect(Storage::disk('local')->allFiles(config('backup.backup.name')))->toHaveCount(1);
+    Event::assertDispatched(BackupHasFailed::class, fn (BackupHasFailed $event): bool => $event->diskName === 'backup_ftp');
 });
