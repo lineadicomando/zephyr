@@ -9,6 +9,8 @@ use Illuminate\Validation\ValidationException;
 
 class ReorderOrderService
 {
+    public function __construct(private readonly ReorderReceiptService $receipts) {}
+
     public function request(ReorderOrder $order, ?int $userId = null): ReorderOrder
     {
         return $this->transition($order, [ReorderOrder::STATUS_DRAFT], [
@@ -27,13 +29,20 @@ class ReorderOrderService
         ]);
     }
 
-    public function markReceived(ReorderOrder $order, ?int $userId = null): ReorderOrder
+    /**
+     * Receive the order and load the received quantities in the stocks.
+     *
+     * @param  array<int, int>  $receivedQuantities  quantities by order item id, when they differ from the ordered ones
+     */
+    public function markReceived(ReorderOrder $order, ?int $userId = null, array $receivedQuantities = []): ReorderOrder
     {
         return $this->transition($order, [ReorderOrder::STATUS_ORDERED], [
             'status' => ReorderOrder::STATUS_RECEIVED,
             'received_at' => now(),
             'updated_by' => $userId,
-        ], function (ReorderOrder $lockedOrder): void {
+        ], function (ReorderOrder $lockedOrder) use ($receivedQuantities): void {
+            $this->receipts->receive($lockedOrder, $receivedQuantities);
+
             $lockedOrder->loadMissing('items.reorder');
             foreach ($lockedOrder->items as $item) {
                 if ($item->reorder) {

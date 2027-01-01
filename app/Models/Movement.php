@@ -22,6 +22,7 @@ class Movement extends Model
         'scope_id',
         'date',
         'movement_type_id',
+        'reorder_order_id',
         'from_inventory_location_id',
         'from_inventory_position_id',
         'to_inventory_location_id',
@@ -98,6 +99,16 @@ class Movement extends Model
     public function movement_type(): BelongsTo
     {
         return $this->belongsTo(MovementType::class);
+    }
+
+    /**
+     * Order whose receipt created the movement.
+     *
+     * @return BelongsTo<ReorderOrder, $this>
+     */
+    public function reorder_order(): BelongsTo
+    {
+        return $this->belongsTo(ReorderOrder::class);
     }
 
     /**

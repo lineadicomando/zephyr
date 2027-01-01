@@ -30,6 +30,14 @@ class ReorderOrderItem extends Model
     ];
 
     /**
+     * Quantity to receive: the suggested one unless another was ordered.
+     */
+    public function expectedQuantity(): int
+    {
+        return (int) ($this->ordered_qty ?? $this->suggested_qty);
+    }
+
+    /**
      * @return BelongsTo<ReorderOrder, $this>
      */
     public function reorderOrder(): BelongsTo

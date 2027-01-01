@@ -58,6 +58,16 @@ class ReorderOrder extends Model
     }
 
     /**
+     * Movements that loaded the received items in the stocks.
+     *
+     * @return HasMany<Movement, $this>
+     */
+    public function movements(): HasMany
+    {
+        return $this->hasMany(Movement::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function creator(): BelongsTo

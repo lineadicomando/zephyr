@@ -4,6 +4,7 @@ use App\Filament\Resources\ReorderOrderResource;
 use App\Filament\Resources\ReorderOrderResource\Pages\ListReorderOrders;
 use App\Models\ReorderOrder;
 use App\Models\Scope;
+use App\Models\Stock;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,4 +106,33 @@ it('shows view action to a read-only user and edit action to an update-capable u
         ->assertTableActionVisible('edit', $order);
 
     $this->get("/{$slug}/reorder-orders/{$order->id}/edit")->assertOk();
+});
+
+it('proposes the ordered quantities and loads the received ones in the stocks', function () {
+    $user = superAdminForReorderResource();
+    $this->actingAs($user);
+    $scope = setActiveScopeFor($user);
+    $stock = Stock::factory()->create(['scope_id' => $scope->id, 'stock' => 0]);
+    $order = ReorderOrder::query()->create(['scope_id' => $scope->id, 'status' => ReorderOrder::STATUS_ORDERED]);
+    $item = $order->items()->create([
+        'scope_id' => $scope->id,
+        'stock_id' => $stock->id,
+        'current_stock' => 0,
+        'reorder_point' => 2,
+        'suggested_qty' => 3,
+        'ordered_qty' => 5,
+    ]);
+
+    Livewire::test(ListReorderOrders::class)
+        ->mountTableAction('markReceived', $order)
+        ->assertSchemaStateSet(["received_quantities.{$item->id}" => 5])
+        ->fillForm(["received_quantities.{$item->id}" => -1])
+        ->callMountedTableAction()
+        ->assertHasFormErrors(["received_quantities.{$item->id}" => 'min'])
+        ->fillForm(["received_quantities.{$item->id}" => 4])
+        ->callMountedTableAction()
+        ->assertHasNoFormErrors();
+
+    expect($order->fresh()->status)->toBe(ReorderOrder::STATUS_RECEIVED)
+        ->and($stock->fresh()->stock)->toBe(4);
 });

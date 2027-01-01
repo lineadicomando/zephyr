@@ -15,7 +15,7 @@ An open-source IT asset management system built with Laravel and Filament.
 - **Scope lifecycle guardrails** — protected scopes cannot be deactivated/deleted; inactive scopes are deletion-requested with grace period and purged by scheduler.
 - **Inventory domain** — inventories, inventory locations/positions, stocks, movements, and movement items with scope isolation.
 - **Task management with calendar** — tasks linked to inventories with FullCalendar integration (drag/drop and date updates).
-- **Reorder workflow** — reorder rules, proposal/evaluation services, and reorder orders lifecycle (`draft -> requested -> ordered -> received/canceled`).
+- **Reorder workflow** — reorder rules, proposal/evaluation services, and reorder orders lifecycle (`draft -> requested -> ordered -> received/canceled`). Receiving an order asks for the received quantities (the ordered ones by default) and loads them in the stocks with a movement for each position.
 - **Product catalog** — products and dictionaries (brand/group/model/type), managed in Filament and exposed via API.
 - **AuthZ and access control** — Laravel auth + Sanctum, Spatie permissions, Filament Shield policies, and per-resource authorization checks.
 - **Operational tooling** — interactive bootstrap (`zephyr:setup`), seed flows (`migrate:seed`, `migrate:seed_demo`), diagnostics (`db:check`), backup scheduling, and scope purge scheduling.
