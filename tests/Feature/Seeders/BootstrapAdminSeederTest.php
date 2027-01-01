@@ -50,6 +50,13 @@ it('refuses to create the admin without a password', function () {
     expect(User::query()->where('email', 'root@example.com')->exists())->toBeFalse();
 });
 
+it('refuses to create the admin with a password that is too short', function () {
+    setBootstrapAdminConfig('password', 'short-1');
+
+    expect(fn () => (new BootstrapAdminSeeder)->run())->toThrow(RuntimeException::class, 'BOOTSTRAP_ADMIN_PASSWORD is not valid');
+    expect(User::query()->where('email', 'root@example.com')->exists())->toBeFalse();
+});
+
 it('refuses placeholder passwords in production', function (string $placeholder) {
     app()->detectEnvironment(fn (): string => 'production');
     setBootstrapAdminConfig('password', $placeholder);

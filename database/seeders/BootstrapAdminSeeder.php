@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\Scope;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
 
@@ -69,6 +71,12 @@ class BootstrapAdminSeeder extends Seeder
 
         if (app()->isProduction() && in_array($password, self::PLACEHOLDER_PASSWORDS, true)) {
             throw new RuntimeException('BOOTSTRAP_ADMIN_PASSWORD still has a placeholder value: set a real password.');
+        }
+
+        $validator = Validator::make(['password' => $password], ['password' => Password::default()]);
+
+        if ($validator->fails()) {
+            throw new RuntimeException('BOOTSTRAP_ADMIN_PASSWORD is not valid: '.$validator->errors()->first('password'));
         }
 
         return User::query()->forceCreate([
