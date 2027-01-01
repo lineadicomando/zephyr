@@ -4,6 +4,8 @@ namespace App\Support\Scope;
 
 use App\Models\Scope;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class ScopeAccessResolver
 {
@@ -44,8 +46,7 @@ class ScopeAccessResolver
             return false;
         }
 
-        return $user->scopes()->pluck('scopes.id')
-            ->contains(fn (int $scopeId): bool => $this->hasPermissionInScope($user, $permission, $scopeId));
+        return $this->scopeIdsWithPermission($user, $permission)->isNotEmpty();
     }
 
     /**
@@ -69,6 +70,22 @@ class ScopeAccessResolver
             setPermissionsTeamId($currentTeamId);
             $user->unsetRelation('roles')->unsetRelation('permissions');
         }
+    }
+
+    /**
+     * Scopes of the user where they have the permission, optionally only
+     * among the given ones.
+     *
+     * @param  Collection<int, int>|null  $scopeIds
+     * @return Collection<int, int>
+     */
+    public function scopeIdsWithPermission(User $user, string $permission, ?Collection $scopeIds = null): Collection
+    {
+        return $user->scopes()
+            ->when($scopeIds !== null, fn (Builder $scopes): Builder => $scopes->whereIn('scopes.id', $scopeIds))
+            ->pluck('scopes.id')
+            ->filter(fn (int $scopeId): bool => $this->hasPermissionInScope($user, $permission, $scopeId))
+            ->values();
     }
 
     public function defaultScopeId(): ?int

@@ -218,3 +218,24 @@ it('moves existing role assignments into the scopes of their users', function ()
         ->and($teams($admin))->toBe([$this->scopeA->id, $this->scopeB->id])
         ->and($teams($withoutScopes))->toBe([Scope::GLOBAL_PERMISSIONS_TEAM]);
 });
+
+it('shows an admin only the users of the scopes where they can see the users', function () {
+    $actor = scopeMember($this);
+    $actor->syncRolesInScope($this->scopeA->id, [roleId('admin')]);
+    $actor->syncRolesInScope($this->scopeB->id, [roleId('user')]);
+    $localAccount = User::factory()->create();
+    $localAccount->scopes()->sync([$this->scopeA->id]);
+    $outsideAccount = User::factory()->create();
+    $outsideAccount->scopes()->sync([$this->scopeB->id]);
+    $this->actingAs($actor);
+    activateFilamentTenant($this->scopeA);
+
+    expect(User::query()->visibleTo($actor)->pluck('id')->all())->toEqualCanonicalizing([$actor->id, $localAccount->id])
+        ->and($actor->can('view', $localAccount))->toBeTrue()
+        ->and($actor->can('view', $outsideAccount))->toBeFalse();
+
+    $actor->syncRolesInScope($this->scopeB->id, [roleId('admin')]);
+
+    expect(User::query()->visibleTo($actor)->pluck('id')->all())->toContain($outsideAccount->id)
+        ->and($actor->can('view', $outsideAccount))->toBeTrue();
+});

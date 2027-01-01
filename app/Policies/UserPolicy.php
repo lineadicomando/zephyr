@@ -64,14 +64,15 @@ class UserPolicy
     }
 
     /**
-     * Users can see their own account and the accounts sharing a scope with them.
+     * Users can see their own account and the accounts of the scopes where
+     * they have the permission to see the users.
      */
     protected function canSeeAccount(User $user, ?User $model): bool
     {
         return $model === null
             || $user->isRoot()
             || $model->is($user)
-            || $user->sharesScopeWith($model);
+            || $user->hasPermissionInScopeSharedWith($model, 'View:User');
     }
 
     /**
