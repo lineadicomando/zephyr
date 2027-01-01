@@ -162,6 +162,21 @@ it('rejects the completed status in the task form while a checklist is to do', f
     expect($task->fresh()->task_status_id)->not->toBe($completedStatus->id);
 });
 
+it('lets the assigned technician change the status of the task', function () {
+    $technician = checklistTechnician($this);
+    $task = Task::factory()->create(['scope_id' => $this->scope->id, 'user_id' => $technician->id]);
+    $status = TaskStatus::factory()->create();
+    $this->actingAs($technician);
+    activateFilamentTenant($this->scope, [TaskResource::class]);
+
+    Livewire::test(EditTask::class, ['record' => $task->getRouteKey()])
+        ->fillForm(['task_status_id' => $status->id])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($task->fresh()->task_status_id)->toBe($status->id);
+});
+
 it('creates a checklist template with its items', function () {
     $superAdmin = User::factory()->create()->assignRole('super_admin');
     $superAdmin->scopes()->attach($this->scope);

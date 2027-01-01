@@ -145,6 +145,29 @@ it('moves the available quantity between positions', function () {
         ->and(stockAt($this->inventory, $this->positionB))->toBe(5);
 });
 
+it('withdraws an inventory whose id differs from the id of its stock', function () {
+    Inventory::factory()->create(['scope_id' => $this->scope->id]);
+    $inventory = Inventory::factory()->create(['scope_id' => $this->scope->id]);
+    MovementItem::query()->create([
+        'scope_id' => $this->scope->id,
+        'movement_id' => $this->loadMovement->id,
+        'inventory_id' => $inventory->id,
+        'stock' => 2,
+    ]);
+
+    expect(Stock::query()->where('inventory_id', $inventory->id)->value('id'))->not->toBe($inventory->id);
+
+    movementItemsManager($this->transfer)
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'inventory_id' => $inventory->id,
+            'stock' => 2,
+        ])
+        ->assertHasNoFormErrors();
+
+    expect(stockAt($inventory, $this->positionA))->toBe(0)
+        ->and(stockAt($inventory, $this->positionB))->toBe(2);
+});
+
 it('validates the availability when editing the quantity of a movement item', function () {
     $item = MovementItem::query()->create([
         'scope_id' => $this->scope->id,

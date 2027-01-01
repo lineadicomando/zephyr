@@ -69,6 +69,8 @@ class MovementItemsRelationManager extends RelationManager
                     })
                     ->relationship('inventory', 'summary', modifyQueryUsing: function (Builder $query) {
                         if (! is_null($this->movement()->from_inventory_position_id)) {
+                            // Without the select, the id of the stock replaces the one of the inventory.
+                            $query->select('inventories.*');
                             $query->join('stocks', 'inventories.id', '=', 'stocks.inventory_id');
                             $query->where('stocks.stock', '>', '0');
                             $query->where('stocks.inventory_position_id', $this->movement()->from_inventory_position_id);

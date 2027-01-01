@@ -206,6 +206,8 @@ class TaskResource extends Resource
                         $userIsAdmin,
                     ) {
                         if (! $userIsAdmin) {
+                            // Without the select, the id of the permission replaces the one of the status.
+                            $query->select('task_statuses.*');
                             $query->leftJoin('permission_entities', function (
                                 JoinClause $join,
                             ) {
