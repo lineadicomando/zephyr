@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Models\TaskInventory;
+use App\Services\Checklists\ChecklistPhotoStorage;
 use App\Support\Scope\ScopePurgeRegistry;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -17,7 +19,7 @@ class PurgePendingScopesCommand extends Command
 
     protected $description = 'Purge scopes whose pending_delete timestamp has expired.';
 
-    public function handle(): int
+    public function handle(ChecklistPhotoStorage $photoStorage): int
     {
         $now = now();
         $candidateIds = DB::table('scopes')
@@ -31,7 +33,7 @@ class PurgePendingScopesCommand extends Command
 
         foreach ($candidateIds as $scopeId) {
             try {
-                $wasPurged = DB::transaction(function () use ($scopeId): bool {
+                $wasPurged = DB::transaction(function () use ($scopeId, $photoStorage): bool {
                     $scope = DB::table('scopes')
                         ->where('id', $scopeId)
                         ->lockForUpdate()
@@ -48,6 +50,11 @@ class PurgePendingScopesCommand extends Command
                     if (Carbon::parse($scope->pending_delete)->isFuture()) {
                         return false;
                     }
+
+                    // The checklists are deleted in cascade with the tasks and the inventories.
+                    $photoStorage->deleteAfterCommit($photoStorage->paths(TaskInventory::query()
+                        ->whereIn('task_id', DB::table('tasks')->where('scope_id', $scopeId)->select('id'))
+                        ->orWhereIn('inventory_id', DB::table('inventories')->where('scope_id', $scopeId)->select('id'))));
 
                     foreach (ScopePurgeRegistry::tables() as $table) {
                         DB::table($table)->where('scope_id', $scopeId)->delete();

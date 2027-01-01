@@ -8,6 +8,7 @@ use App\Filament\Tables\Filters\InventoryFilters;
 use App\Models\Inventory;
 use App\Models\Task;
 use App\Models\TaskInventory;
+use App\Services\Checklists\ChecklistPhotoStorage;
 use App\Services\Checklists\ChecklistService;
 use Filament\Actions\Action;
 use Filament\Actions\AttachAction;
@@ -21,8 +22,10 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 class InventoriesRelationManager extends RelationManager
 {
@@ -167,7 +170,8 @@ class InventoriesRelationManager extends RelationManager
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DetachBulkAction::make(),
+                    DetachBulkAction::make()
+                        ->authorizeIndividualRecords(fn (Inventory $record): bool => $this->canDetach($record)),
                 ]),
             ]);
     }
@@ -188,6 +192,14 @@ class InventoriesRelationManager extends RelationManager
         $pivot = $inventory->relationLoaded('pivot') ? $inventory->getRelation('pivot') : null;
 
         return $pivot instanceof TaskInventory ? $pivot : null;
+    }
+
+    /**
+     * @param  Inventory  $record
+     */
+    protected function getDetachAuthorizationResponse(Model $record): Response
+    {
+        return Gate::inspect('detachInventory', [$this->task(), $this->pivot($record) ?? $this->taskInventory($record)]);
     }
 
     protected function hasChecklist(): bool
@@ -216,6 +228,7 @@ class InventoriesRelationManager extends RelationManager
     {
         return ChecklistForm::schema(
             app(ChecklistService::class)->applicableItems($this->task()->checklist_template, $inventory),
+            app(ChecklistPhotoStorage::class)->paths(TaskInventory::query()->whereKey($this->taskInventory($inventory)->id)),
         );
     }
 

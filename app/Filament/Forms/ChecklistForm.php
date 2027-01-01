@@ -7,6 +7,7 @@ use App\Enums\ChecklistResponseType;
 use App\Models\ChecklistResult;
 use App\Models\ChecklistTemplateItem;
 use App\Models\TaskInventory;
+use App\Services\Checklists\ChecklistPhotoStorage;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -25,17 +26,11 @@ use Illuminate\Support\Collection;
 class ChecklistForm
 {
     /**
-     * Disk of the photos: private, the files are served by signed temporary URLs.
-     */
-    public const PHOTOS_DISK = 'local';
-
-    public const PHOTOS_DIRECTORY = 'checklists';
-
-    /**
      * @param  Collection<int, ChecklistTemplateItem>  $items
+     * @param  list<string>  $savedPhotos  paths of the photos already saved for the checklist
      * @return list<Section>
      */
-    public static function schema(Collection $items): array
+    public static function schema(Collection $items, array $savedPhotos): array
     {
         $sections = $items
             ->map(fn (ChecklistTemplateItem $item): Section => Section::make($item->label.($item->is_required ? ' *' : ''))
@@ -46,7 +41,7 @@ class ChecklistForm
                     TextInput::make(self::statePath($item, 'note'))
                         ->label('Note')
                         ->translateLabel(),
-                    self::photosField(self::statePath($item, 'photos'))
+                    self::photosField(self::statePath($item, 'photos'), $savedPhotos)
                         ->helperText(__('Photos of the anomaly.'))
                         ->visible(fn (Get $get): bool => $item->isAnomaly($get(self::statePath($item, 'value'))) || filled($get(self::statePath($item, 'photos')))),
                 ]))
@@ -59,7 +54,7 @@ class ChecklistForm
                 Textarea::make('note')
                     ->label('Note')
                     ->translateLabel(),
-                self::photosField('photos'),
+                self::photosField('photos', $savedPhotos),
             ]);
 
         return $sections;
@@ -132,16 +127,23 @@ class ChecklistForm
             ->required($item->is_required);
     }
 
-    private static function photosField(string $name): FileUpload
+    /**
+     * The paths come from the browser: only the photos already saved for the
+     * checklist are accepted, so that no other file can be opened or deleted.
+     *
+     * @param  list<string>  $savedPhotos
+     */
+    private static function photosField(string $name, array $savedPhotos): FileUpload
     {
         return FileUpload::make($name)
             ->label('Photos')
             ->translateLabel()
             ->image()
             ->multiple()
-            ->disk(self::PHOTOS_DISK)
-            ->directory(self::PHOTOS_DIRECTORY)
+            ->disk(ChecklistPhotoStorage::DISK)
+            ->directory(ChecklistPhotoStorage::DIRECTORY)
             ->visibility('private')
+            ->preventFilePathTampering(allowFilePathUsing: fn (string $file): bool => in_array($file, $savedPhotos, true))
             ->maxSize(10240)
             ->automaticallyResizeImagesMode('contain')
             ->automaticallyResizeImagesToWidth('1600')

@@ -13,8 +13,10 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 class TasksRelationManager extends RelationManager
 {
@@ -78,8 +80,17 @@ class TasksRelationManager extends RelationManager
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DetachBulkAction::make(),
+                    DetachBulkAction::make()
+                        ->authorizeIndividualRecords(fn (Task $record): bool => $this->canDetach($record)),
                 ]),
             ]);
+    }
+
+    /**
+     * @param  Task  $record
+     */
+    protected function getDetachAuthorizationResponse(Model $record): Response
+    {
+        return Gate::inspect('detachInventory', [$record, $record->getRelationValue('pivot')]);
     }
 }

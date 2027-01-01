@@ -9,12 +9,14 @@ use App\Models\Reorder;
 use App\Models\ReorderOrder;
 use App\Models\Scope;
 use App\Models\Task;
+use App\Models\TaskInventory;
 use App\Models\User;
 use App\Support\Scope\ScopePurgeRegistry;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -157,4 +159,22 @@ it('purges a scope with its whole domain data and leaves the other scopes alone'
         ->and(DB::table('scopes')->where('id', $purged->id)->exists())->toBeFalse()
         ->and(DB::table('task_inventory')->count())->toBe(1)
         ->and(User::query()->find($purgedUser->id))->not->toBeNull();
+});
+
+it('deletes the checklist photos of the purged scope only', function (): void {
+    Storage::fake('local');
+    $purged = Scope::factory()->create(['is_active' => false, 'pending_delete' => now()->subHour()]);
+    $kept = Scope::factory()->create(['is_active' => true]);
+
+    foreach ([[$purged, 'checklists/purged.jpg'], [$kept, 'checklists/kept.jpg']] as [$scope, $path]) {
+        Storage::disk('local')->put($path, 'photo');
+        $task = Task::factory()->create(['scope_id' => $scope->id]);
+        $task->inventories()->attach(Inventory::factory()->create(['scope_id' => $scope->id]));
+        TaskInventory::query()->where('task_id', $task->id)->sole()->update(['photos' => [$path]]);
+    }
+
+    $this->artisan('scopes:purge-pending')->assertSuccessful();
+
+    Storage::disk('local')->assertMissing('checklists/purged.jpg');
+    Storage::disk('local')->assertExists('checklists/kept.jpg');
 });

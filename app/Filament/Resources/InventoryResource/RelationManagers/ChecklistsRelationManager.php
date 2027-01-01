@@ -3,9 +3,9 @@
 namespace App\Filament\Resources\InventoryResource\RelationManagers;
 
 use App\Enums\ChecklistResponseType;
-use App\Filament\Forms\ChecklistForm;
 use App\Models\ChecklistResult;
 use App\Models\TaskInventory;
+use App\Services\Checklists\ChecklistPhotoStorage;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\ImageEntry;
@@ -91,7 +91,7 @@ class ChecklistsRelationManager extends RelationManager
                                 ->visible(fn (ChecklistResult $record): bool => filled($record->note)),
                             ImageEntry::make('photos')
                                 ->hiddenLabel()
-                                ->disk(ChecklistForm::PHOTOS_DISK)
+                                ->disk(ChecklistPhotoStorage::DISK)
                                 ->visibility('private')
                                 ->columnSpanFull()
                                 ->visible(fn (ChecklistResult $record): bool => filled($record->photos)),
@@ -101,7 +101,7 @@ class ChecklistsRelationManager extends RelationManager
             ImageEntry::make('photos')
                 ->label('Photos')
                 ->translateLabel()
-                ->disk(ChecklistForm::PHOTOS_DISK)
+                ->disk(ChecklistPhotoStorage::DISK)
                 ->visibility('private')
                 ->columnSpanFull()
                 ->visible(fn (TaskInventory $record): bool => filled($record->photos)),

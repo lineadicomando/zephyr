@@ -7,9 +7,11 @@ use App\Filament\Resources\InventoryResource;
 use App\Filament\Resources\InventoryResource\Pages\EditInventory;
 use App\Filament\Resources\InventoryResource\Pages\ListInventories;
 use App\Filament\Resources\InventoryResource\RelationManagers\ChecklistsRelationManager;
+use App\Filament\Resources\InventoryResource\RelationManagers\TasksRelationManager;
 use App\Filament\Resources\TaskResource;
 use App\Filament\Resources\TaskResource\Pages\EditTask;
 use App\Filament\Resources\TaskResource\RelationManagers\InventoriesRelationManager;
+use App\Filament\Resources\TaskResource\Widgets\TaskCalendarWidget;
 use App\Models\ChecklistTemplate;
 use App\Models\ChecklistTemplateItem;
 use App\Models\Inventory;
@@ -19,11 +21,15 @@ use App\Models\Task;
 use App\Models\TaskInventory;
 use App\Models\TaskStatus;
 use App\Models\User;
+use App\Services\Checklists\ChecklistService;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\DetachBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -63,6 +69,27 @@ function projectorChecklistTask(object $test, User $technician): Task
     ]));
 
     return $task;
+}
+
+function checklistAdmin(object $test): User
+{
+    $admin = User::factory()->create();
+    $admin->scopes()->attach($test->scope);
+    $admin->syncRolesInScope($test->scope->id, [Role::findByName('admin', 'web')->id]);
+
+    return $admin;
+}
+
+/**
+ * Fill the checklist of the inventory of the task, with an anomaly.
+ *
+ * @param  list<string>  $photos
+ */
+function fillProjectorChecklist(Task $task, array $photos = []): TaskInventory
+{
+    return app(ChecklistService::class)->save($task->task_inventories()->sole(), [
+        $task->checklist_template->items()->where('label', 'Remote control')->value('id') => ['value' => ChecklistOutcome::Ko->value, 'photos' => $photos],
+    ], userId: $task->user_id);
 }
 
 function checklistItemKey(Task $task, string $label): string
@@ -237,4 +264,113 @@ it('lists to the technicians only the checklists of their own tasks', function (
     Livewire::test(ChecklistsRelationManager::class, ['ownerRecord' => $inventory, 'pageClass' => EditInventory::class])
         ->assertCanSeeTableRecords(TaskInventory::query()->where('task_id', $ownTask->id)->get())
         ->assertCanNotSeeTableRecords(TaskInventory::query()->where('task_id', $colleagueTask->id)->get());
+});
+
+it('lets a technician detach from the task only the inventories with the checklist to do', function () {
+    $technician = checklistTechnician($this);
+    $task = projectorChecklistTask($this, $technician);
+    $filled = $task->inventories()->sole();
+    fillProjectorChecklist($task);
+    $toDo = Inventory::factory()->create(['scope_id' => $this->scope->id]);
+    $task->inventories()->attach($toDo);
+    $this->actingAs($technician);
+    activateFilamentTenant($this->scope, [TaskResource::class]);
+
+    Livewire::test(InventoriesRelationManager::class, ['ownerRecord' => $task, 'pageClass' => EditTask::class])
+        ->assertActionHidden(TestAction::make('detach')->table($filled))
+        ->assertActionVisible(TestAction::make('detach')->table($toDo))
+        ->selectTableRecords([$filled->id, $toDo->id])
+        ->callAction(TestAction::make(DetachBulkAction::class)->table()->bulk());
+
+    expect($task->inventories()->pluck('inventories.id')->all())->toBe([$filled->id]);
+});
+
+it('does not let a technician detach a task with the checklist filled from the inventory', function () {
+    $technician = checklistTechnician($this);
+    $task = projectorChecklistTask($this, $technician);
+    $inventory = $task->inventories()->sole();
+    fillProjectorChecklist($task);
+    $this->actingAs($technician);
+    activateFilamentTenant($this->scope, [InventoryResource::class, TaskResource::class]);
+
+    Livewire::test(TasksRelationManager::class, ['ownerRecord' => $inventory, 'pageClass' => EditInventory::class])
+        ->assertActionHidden(TestAction::make('detach')->table($task))
+        ->selectTableRecords([$task->id])
+        ->callAction(TestAction::make(DetachBulkAction::class)->table()->bulk());
+
+    expect($inventory->tasks()->count())->toBe(1);
+});
+
+it('lets an admin detach an inventory with the checklist filled', function () {
+    $task = projectorChecklistTask($this, checklistTechnician($this));
+    fillProjectorChecklist($task);
+    $this->actingAs(checklistAdmin($this));
+    activateFilamentTenant($this->scope, [TaskResource::class]);
+
+    Livewire::test(InventoriesRelationManager::class, ['ownerRecord' => $task, 'pageClass' => EditTask::class])
+        ->callAction(TestAction::make('detach')->table($task->inventories()->sole()));
+
+    expect($task->inventories()->count())->toBe(0);
+});
+
+it('does not let a technician remove an inventory with the checklist filled from the calendar', function (?array $inventories) {
+    $technician = checklistTechnician($this);
+    $task = projectorChecklistTask($this, $technician);
+    fillProjectorChecklist($task);
+    $this->actingAs($technician);
+    activateFilamentTenant($this->scope, [TaskResource::class]);
+
+    Livewire::test(TaskCalendarWidget::class)
+        ->call('onEventClick', ['id' => $task->id])
+        ->fillForm(['inventories' => $inventories])
+        ->callMountedAction()
+        ->assertHasFormErrors(['inventories']);
+
+    expect($task->inventories()->count())->toBe(1);
+})->with([
+    'empty selection' => [[]],
+    'missing selection' => [null],
+]);
+
+it('lets an admin remove an inventory with the checklist filled from the calendar', function () {
+    $task = projectorChecklistTask($this, checklistTechnician($this));
+    fillProjectorChecklist($task);
+    $this->actingAs(checklistAdmin($this));
+    activateFilamentTenant($this->scope, [TaskResource::class]);
+
+    Livewire::test(TaskCalendarWidget::class)
+        ->call('onEventClick', ['id' => $task->id])
+        ->fillForm(['inventories' => []])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($task->inventories()->count())->toBe(0);
+});
+
+it('accepts in the checklist only the photos already saved for it', function () {
+    Storage::fake('local');
+    foreach (['checklists/saved.jpg', 'checklists/other.jpg', 'Zephyr/backup.zip'] as $path) {
+        Storage::disk('local')->put($path, 'file');
+    }
+    $technician = checklistTechnician($this);
+    $task = projectorChecklistTask($this, $technician);
+    $taskInventory = fillProjectorChecklist($task, ['checklists/saved.jpg']);
+    $this->actingAs($technician);
+    activateFilamentTenant($this->scope, [TaskResource::class]);
+    $photos = 'items.'.checklistItemKey($task, 'Remote control').'.photos';
+    $fillChecklist = TestAction::make('fillChecklist')->table($task->inventories()->sole());
+
+    foreach (['checklists/other.jpg', 'Zephyr/backup.zip'] as $path) {
+        Livewire::test(InventoriesRelationManager::class, ['ownerRecord' => $task, 'pageClass' => EditTask::class])
+            ->callAction($fillChecklist, [$photos => ['file' => $path]])
+            ->assertHasFormErrors([$photos]);
+    }
+
+    Livewire::test(InventoriesRelationManager::class, ['ownerRecord' => $task, 'pageClass' => EditTask::class])
+        ->callAction($fillChecklist, ['note' => 'Ordered a new one'])
+        ->assertHasNoFormErrors();
+
+    expect($taskInventory->results()->where('label', 'Remote control')->sole()->photos)->toBe(['checklists/saved.jpg'])
+        ->and($taskInventory->fresh()->note)->toBe('Ordered a new one');
+    Storage::disk('local')->assertExists('checklists/saved.jpg');
 });

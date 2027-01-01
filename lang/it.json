@@ -186,6 +186,7 @@
     "In addition to the tags inherited from the product.": "In aggiunta ai tag ereditati dal prodotto.",
     "Suggested for the new tasks of this type.": "Proposto per le nuove attività di questo tipo.",
     "The template cannot be changed after filling a checklist.": "Il modello non può essere cambiato dopo aver compilato una checklist.",
+    "Only the admins can remove an inventory with a filled checklist.": "Solo gli amministratori possono togliere un inventario con la checklist compilata.",
     "The task cannot be completed until every checklist with required items is filled.": "L'attività non può essere completata finché tutte le checklist con voci obbligatorie non sono compilate.",
     "Note": "Note",
     "Photos": "Foto",
