@@ -274,10 +274,24 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
             ->whereIn('scopes.id', app(ScopeAccessResolver::class)->scopeIdsWithPermission($viewer, 'ViewAny:User')));
     }
 
+    /**
+     * Checklists completed by the user.
+     *
+     * @return HasMany<TaskInventory, $this>
+     */
+    public function completed_checklists(): HasMany
+    {
+        return $this->hasMany(TaskInventory::class, 'completed_by');
+    }
+
+    /**
+     * The checklists keep the user who completed them, so they prevent only
+     * the permanent deletion: the user can still be moved to the trash.
+     */
     public function preventDeletionBy()
     {
-        return [
-            'tasks',
-        ];
+        return $this->trashed() || $this->isForceDeleting()
+            ? ['tasks', 'completed_checklists']
+            : ['tasks'];
     }
 }

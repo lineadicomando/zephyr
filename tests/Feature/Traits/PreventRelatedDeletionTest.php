@@ -8,6 +8,7 @@ use App\Models\ProductModel;
 use App\Models\ProductType;
 use App\Models\Scope;
 use App\Models\Task;
+use App\Models\TaskInventory;
 use App\Models\TaskStatus;
 use App\Models\TaskType;
 use App\Models\User;
@@ -68,4 +69,25 @@ it('allows task status deletion when no related tasks exist', function () {
 
     expect($status->delete())->toBeTrue();
     expect(TaskStatus::query()->whereKey($status->id)->exists())->toBeFalse();
+});
+
+it('keeps in the trash the users who completed a checklist', function () {
+    $user = User::factory()->create();
+    $task = Task::factory()->create();
+    $task->inventories()->attach(Inventory::factory()->create(['scope_id' => $task->scope_id]));
+    TaskInventory::query()->sole()->update(['completed_at' => now(), 'completed_by' => $user->id]);
+
+    expect($user->delete())->toBeTrue()
+        ->and($user->trashed())->toBeTrue()
+        ->and($user->hasRelated())->toBeTrue()
+        ->and($user->forceDelete())->toBeFalse()
+        ->and(User::withTrashed()->whereKey($user->id)->exists())->toBeTrue();
+});
+
+it('allows the permanent deletion of the users without tasks and checklists', function () {
+    $user = User::factory()->create();
+
+    $user->forceDelete();
+
+    expect(User::withTrashed()->whereKey($user->id)->exists())->toBeFalse();
 });
