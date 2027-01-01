@@ -27,7 +27,7 @@ return new class extends Migration
             $table->json('photos')->nullable();
             $table->boolean('is_anomaly')->default(false);
             $table->timestamps();
-            $table->unique(['task_inventory_id', 'checklist_template_item_id']);
+            $table->unique(['task_inventory_id', 'checklist_template_item_id'], 'checklist_results_inventory_item_unique');
         });
     }
 

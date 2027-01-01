@@ -40,7 +40,7 @@ return new class extends Migration
             $table->foreignId('checklist_template_item_id')->constrained()->cascadeOnDelete();
             $table->foreignId('tag_id')->constrained()->cascadeOnDelete();
             $table->timestamps();
-            $table->unique(['checklist_template_item_id', 'tag_id']);
+            $table->unique(['checklist_template_item_id', 'tag_id'], 'checklist_template_item_tag_unique');
         });
     }
 
