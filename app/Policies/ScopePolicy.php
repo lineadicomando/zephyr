@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Scope;
 use App\Models\User;
+use App\Support\Scope\ScopeAccessResolver;
 
 class ScopePolicy
 {
@@ -77,11 +78,13 @@ class ScopePolicy
     }
 
     /**
-     * Determine whether the user can add or remove members of the given scope.
+     * Determine whether the user can add or remove members of the given scope:
+     * the permission must be held in that scope, not in the current one.
      */
     public function manageMembership(User $user, Scope $model): bool
     {
-        return $user->can('Update:User') && $user->hasScope($model->getKey());
+        return $user->hasScope($model->getKey())
+            && app(ScopeAccessResolver::class)->hasPermissionInScope($user, 'Update:User', $model->getKey());
     }
 
     protected function belongsTo(User $user, ?Scope $model): bool

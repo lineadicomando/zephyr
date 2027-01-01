@@ -250,7 +250,7 @@ See [docs/architecture/global-scopes.md](docs/architecture/global-scopes.md) for
 ### Roles
 
 - `super_admin`: special account reserved to the system administrator, with every privilege (it also bypasses the domain rules of the policies). It sees every user and scope, assigns roles, creates scopes, changes their status, requests their deletion and is the only role that can change the global catalog.
-- `admin`: full operational access to the scopes it belongs to. It sees only the users and scopes it shares, manages only the non-admin users of its scopes (new users get the `user` role), cannot manage roles and has read-only access to the global catalog (products and product/task dictionaries, shared by every scope).
+- `admin`: full operational access to the scopes it belongs to. It sees only the users and scopes it shares, manages only the non-admin users of its scopes (new users get the `user` role; an account belonging to several scopes is managed only by who is admin in all of them), cannot manage roles and has read-only access to the global catalog (products and product/task dictionaries, shared by every scope).
 - `user`: day-to-day operations (tasks, movements, reorder orders) and read access to inventory, stocks and catalog.
 
 Roles are assigned per scope (spatie/permission teams, the team being the scope): a user can be admin in one scope and user in another, and has no role in a scope until one is assigned. Super admins edit the roles of the current scope from the user form; `super_admin` is the only global role. Users attached to a scope get the `user` role there and lose their roles in a scope when detached from it. Outside the panel (API, console) the permissions of all the scopes of the user apply to the global catalog.

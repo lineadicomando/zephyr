@@ -44,21 +44,31 @@ class ScopeAccessResolver
             return false;
         }
 
-        try {
-            foreach ($user->scopes()->pluck('scopes.id') as $scopeId) {
-                setPermissionsTeamId($scopeId);
-                $user->unsetRelation('roles')->unsetRelation('permissions');
+        return $user->scopes()->pluck('scopes.id')
+            ->contains(fn (int $scopeId): bool => $this->hasPermissionInScope($user, $permission, $scopeId));
+    }
 
-                if ($user->checkPermissionTo($permission)) {
-                    return true;
-                }
-            }
-        } finally {
-            setPermissionsTeamId(Scope::GLOBAL_PERMISSIONS_TEAM);
-            $user->unsetRelation('roles')->unsetRelation('permissions');
+    /**
+     * Whether the user has the permission in the given scope, which may not
+     * be the current one.
+     */
+    public function hasPermissionInScope(User $user, string $permission, int $scopeId): bool
+    {
+        $currentTeamId = getPermissionsTeamId();
+
+        if ((int) $currentTeamId === $scopeId) {
+            return $user->checkPermissionTo($permission);
         }
 
-        return false;
+        try {
+            setPermissionsTeamId($scopeId);
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+
+            return $user->checkPermissionTo($permission);
+        } finally {
+            setPermissionsTeamId($currentTeamId);
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+        }
     }
 
     public function defaultScopeId(): ?int

@@ -56,6 +56,63 @@ it('applies a role only in the scope it was assigned in', function () {
         ->and($user->can('ViewAny:Inventory'))->toBeTrue();
 });
 
+it('lets an admin manage an account only when admin in every scope of the account', function () {
+    $actor = scopeMember($this);
+    $actor->syncRolesInScope($this->scopeA->id, [roleId('admin')]);
+    $actor->syncRolesInScope($this->scopeB->id, [roleId('user')]);
+    $sharedAccount = scopeMember($this);
+    $localAccount = scopeMember($this);
+    $localAccount->scopes()->sync([$this->scopeA->id]);
+    $this->actingAs($actor);
+    activateFilamentTenant($this->scopeA);
+
+    foreach (['update', 'delete', 'restore', 'forceDelete'] as $ability) {
+        expect($actor->can($ability, $sharedAccount))->toBeFalse()
+            ->and($actor->can($ability, $localAccount))->toBeTrue();
+    }
+
+    $actor->syncRolesInScope($this->scopeB->id, [roleId('admin')]);
+
+    expect($actor->can('update', $sharedAccount))->toBeTrue()
+        ->and((int) getPermissionsTeamId())->toBe($this->scopeA->id);
+});
+
+it('does not let an admin change the members of a scope where they are not admin', function () {
+    $actor = scopeMember($this);
+    $actor->syncRolesInScope($this->scopeA->id, [roleId('admin')]);
+    $actor->syncRolesInScope($this->scopeB->id, [roleId('user')]);
+    $member = scopeMember($this);
+    $outsider = scopeMember($this);
+    $outsider->scopes()->sync([$this->scopeA->id]);
+    $this->actingAs($actor);
+    activateFilamentTenant($this->scopeA);
+
+    Livewire::test(ScopesRelationManager::class, ['ownerRecord' => $outsider, 'pageClass' => EditUser::class])
+        ->callAction(TestAction::make('attach')->table(), ['recordId' => $this->scopeB->id])
+        ->assertHasFormErrors(['recordId']);
+    Livewire::test(ScopesRelationManager::class, ['ownerRecord' => $member, 'pageClass' => EditUser::class])
+        ->assertActionVisible(TestAction::make('detach')->table($this->scopeA))
+        ->assertActionHidden(TestAction::make('detach')->table($this->scopeB));
+
+    expect($outsider->hasScope($this->scopeB->id))->toBeFalse();
+});
+
+it('lets an admin of several scopes change their members from any of them', function () {
+    $actor = scopeMember($this);
+    $actor->syncRolesInScope($this->scopeA->id, [roleId('admin')]);
+    $actor->syncRolesInScope($this->scopeB->id, [roleId('admin')]);
+    $account = scopeMember($this);
+    $account->scopes()->sync([$this->scopeA->id]);
+    $this->actingAs($actor);
+    activateFilamentTenant($this->scopeA);
+
+    Livewire::test(ScopesRelationManager::class, ['ownerRecord' => $account, 'pageClass' => EditUser::class])
+        ->callAction(TestAction::make('attach')->table(), ['recordId' => $this->scopeB->id])
+        ->assertHasNoFormErrors();
+
+    expect($account->hasScope($this->scopeB->id))->toBeTrue();
+});
+
 it('keeps super admins super admin in every scope', function () {
     $root = scopeMember($this);
     $root->setRoot(true);

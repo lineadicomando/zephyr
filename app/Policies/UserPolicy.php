@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Support\Scope\ScopeAccessResolver;
 
 class UserPolicy
 {
@@ -29,7 +30,7 @@ class UserPolicy
     public function update(User $user, ?User $model = null): bool
     {
         return $user->can('Update:User')
-            && ($model?->is($user) || $this->canManageAccount($user, $model));
+            && ($model?->is($user) || $this->canManageAccount($user, $model, 'Update:User'));
     }
 
     public function deleteAny(User $user): bool
@@ -39,7 +40,7 @@ class UserPolicy
 
     public function delete(User $user, ?User $model = null): bool
     {
-        return $user->can('Delete:User') && $this->canManageAccount($user, $model);
+        return $user->can('Delete:User') && $this->canManageAccount($user, $model, 'Delete:User');
     }
 
     public function restoreAny(User $user): bool
@@ -49,7 +50,7 @@ class UserPolicy
 
     public function restore(User $user, ?User $model = null): bool
     {
-        return $user->can('Restore:User') && $this->canManageAccount($user, $model);
+        return $user->can('Restore:User') && $this->canManageAccount($user, $model, 'Restore:User');
     }
 
     public function forceDeleteAny(User $user): bool
@@ -59,7 +60,7 @@ class UserPolicy
 
     public function forceDelete(User $user, ?User $model = null): bool
     {
-        return $user->can('ForceDelete:User') && $this->canManageAccount($user, $model);
+        return $user->can('ForceDelete:User') && $this->canManageAccount($user, $model, 'ForceDelete:User');
     }
 
     /**
@@ -75,12 +76,12 @@ class UserPolicy
 
     /**
      * Accounts that are admin or super admin in any scope are managed only by
-     * super admins; other accounts by the users belonging to every scope of
-     * the account, so that an admin cannot take over an account used in
-     * scopes they cannot see. Nobody but a super admin can manage their own
-     * account through these abilities.
+     * super admins; other accounts by the users having the permission in every
+     * scope of the account, so that an admin cannot take over an account used
+     * in scopes they do not administer. Nobody but a super admin can manage
+     * their own account through these abilities.
      */
-    protected function canManageAccount(User $user, ?User $model): bool
+    protected function canManageAccount(User $user, ?User $model, string $permission): bool
     {
         if ($model === null || $user->isRoot()) {
             return true;
@@ -88,6 +89,9 @@ class UserPolicy
 
         return ! $model->is($user)
             && ! $model->isAdminInAnyScope()
-            && $user->coversScopesOf($model);
+            && $user->coversScopesOf($model)
+            && $model->scopes()->pluck('scopes.id')->every(
+                fn (int $scopeId): bool => app(ScopeAccessResolver::class)->hasPermissionInScope($user, $permission, $scopeId),
+            );
     }
 }
