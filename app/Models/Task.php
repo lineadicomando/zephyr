@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToScope;
+use App\Models\Concerns\DeletesChecklistPhotos;
 use App\Services\Checklists\ChecklistService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,7 @@ use Illuminate\Validation\ValidationException;
 class Task extends Model
 {
     use BelongsToScope;
+    use DeletesChecklistPhotos;
     use HasFactory;
 
     protected $fillable = [
@@ -66,6 +69,11 @@ class Task extends Model
                 'task_status_id' => __('The task cannot be completed until every checklist with required items is filled.'),
             ]);
         }
+    }
+
+    protected function checklistsDeletedWithModel(): Builder
+    {
+        return TaskInventory::query()->where('task_id', $this->getKey());
     }
 
     /**

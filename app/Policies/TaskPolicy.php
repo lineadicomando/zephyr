@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Task;
+use App\Models\TaskInventory;
 use App\Models\User;
 use App\Policies\Concerns\ChecksScopeAccess;
 
@@ -46,6 +47,15 @@ class TaskPolicy
     public function fillChecklist(User $user, ?Task $model = null): bool
     {
         return $this->update($user, $model);
+    }
+
+    /**
+     * The filled checklists are the history of the inventory: only the admins
+     * can remove from the task an inventory with a completed checklist.
+     */
+    public function detachInventory(User $user, Task $model, TaskInventory $taskInventory): bool
+    {
+        return $this->update($user, $model) && ($user->isAdmin() || ! $taskInventory->isCompleted());
     }
 
     public function detachAny(User $user): bool

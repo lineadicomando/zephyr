@@ -9,6 +9,7 @@ use App\Filament\Resources\TaskResource\RelationManagers\InventoriesRelationMana
 use App\Models\Task;
 use App\Models\TaskStatus;
 use App\Models\TaskType;
+use App\Rules\KeepsFilledChecklists;
 use App\Services\Checklists\ChecklistService;
 use Closure;
 use Filament\Actions\ActionGroup;
@@ -260,6 +261,7 @@ class TaskResource extends Resource
                 ->multiple()
                 ->searchable()
                 ->relationship('inventories', 'summary')
+                ->rule(fn (?Task $record): KeepsFilledChecklists => new KeepsFilledChecklists($record))
                 ->columnSpanFull();
         }
 

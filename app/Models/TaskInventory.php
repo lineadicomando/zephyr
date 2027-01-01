@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DeletesChecklistPhotos;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +14,8 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  */
 class TaskInventory extends Pivot
 {
+    use DeletesChecklistPhotos;
+
     protected $table = 'task_inventory';
 
     public $incrementing = true;
@@ -111,6 +114,11 @@ class TaskInventory extends Pivot
     public function scopeWithOpenAnomalies(Builder $query): Builder
     {
         return $query->latestCompleted()->where('task_inventory.has_anomalies', true);
+    }
+
+    protected function checklistsDeletedWithModel(): Builder
+    {
+        return self::query()->whereKey($this->getKey());
     }
 
     public function isCompleted(): bool
