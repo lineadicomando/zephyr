@@ -41,7 +41,7 @@ function runZephyrSetup(object $test, array $answers = [], ?Closure $afterDataba
         'Application environment' => 'production',
         'Application locale' => 'it',
         'Application URL' => 'https://zephyr.example.com',
-        'Calendar timezone' => 'Europe/Rome',
+        'Timezone' => 'Europe/Rome',
         'Date format' => 'd/m/Y',
         'Datetime format' => 'd/m/Y H:i',
         'Workday start time (HH:MM)' => '08:00',
@@ -62,7 +62,7 @@ function runZephyrSetup(object $test, array $answers = [], ?Closure $afterDataba
         ->expectsQuestion('Application locale', $answers['Application locale'])
         ->expectsQuestion('Application URL', $answers['Application URL'])
         ->expectsConfirmation('Enable debug mode (APP_DEBUG)?', 'no')
-        ->expectsQuestion('Calendar timezone', $answers['Calendar timezone'])
+        ->expectsQuestion('Timezone', $answers['Timezone'])
         ->expectsQuestion('Date format', $answers['Date format'])
         ->expectsQuestion('Datetime format', $answers['Datetime format'])
         ->expectsQuestion('Workday start time (HH:MM)', $answers['Workday start time (HH:MM)'])
@@ -132,4 +132,20 @@ it('asks again for an admin password that is too short', function () {
         ->run();
 
     expect(File::exists("{$this->environmentPath}/database.sqlite"))->toBeTrue();
+});
+
+it('refuses a custom timezone that does not exist', function () {
+    // Outside the tests the prompt is repeated until the answer is valid.
+    $this->artisan('zephyr:setup', ['--force' => true])
+        ->expectsQuestion('Application environment', 'production')
+        ->expectsQuestion('Application locale', 'it')
+        ->expectsQuestion('Application URL', 'https://zephyr.example.com')
+        ->expectsConfirmation('Enable debug mode (APP_DEBUG)?', 'no')
+        ->expectsQuestion('Timezone', '__custom__')
+        ->expectsQuestion('Custom timezone', 'Europe/Roma')
+        ->expectsOutputToContain('Use a valid time zone name')
+        ->assertFailed()
+        ->run();
+
+    expect(File::exists("{$this->environmentPath}/.env"))->toBeFalse();
 });

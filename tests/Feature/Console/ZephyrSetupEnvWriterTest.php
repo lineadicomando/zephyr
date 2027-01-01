@@ -60,6 +60,13 @@ it('passes the collected setup values to the runtime configuration used by the s
         ->and(config('app.work_schedule.start'))->toBe('08:00');
 });
 
+it('uses the chosen timezone for the dates written while seeding', function () {
+    callZephyrSetup('syncRuntimeConfig', ['CALENDAR_TIMEZONE' => 'Asia/Tokyo']);
+
+    expect(config('app.timezone'))->toBe('Asia/Tokyo')
+        ->and(now()->timezoneName)->toBe('Asia/Tokyo');
+});
+
 it('derives the log level from the application environment', function (string $appEnv, string $logLevel) {
     expect(callZephyrSetup('environmentValues', $appEnv))->toBe([
         'APP_ENV' => $appEnv,

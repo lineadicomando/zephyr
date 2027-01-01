@@ -66,6 +66,14 @@ function configWithEnvironment(string $file, array $variables): array
     }
 }
 
+it('uses the configured timezone for the whole application', function (?string $value, string $expected) {
+    expect(configWithEnvironment('app', ['CALENDAR_TIMEZONE' => $value])['timezone'])->toBe($expected);
+})->with([
+    'unset' => [null, 'Europe/Rome'],
+    'empty' => ['', 'Europe/Rome'],
+    'custom' => ['America/New_York', 'America/New_York'],
+]);
+
 it('expires api tokens after one year unless configured otherwise', function (?string $value, ?int $expected) {
     expect(configWithEnvironment('sanctum', ['SANCTUM_TOKEN_EXPIRATION' => $value])['expiration'])->toBe($expected);
 })->with([
