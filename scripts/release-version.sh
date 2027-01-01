@@ -65,18 +65,20 @@ if [[ ! -f config/app.php ]]; then
   exit 1
 fi
 
-if ! grep -Eq '^\$appVersion = "[^"]+";' config/app.php; then
-  echo 'Error: expected line like $appVersion = "x.y.z"; in config/app.php'
+version_pattern="^\\\$appVersion = (['\"])([^'\"]+)(['\"]);"
+
+if ! grep -Eq "$version_pattern" config/app.php; then
+  echo "Error: expected line like \$appVersion = 'x.y.z'; in config/app.php"
   exit 1
 fi
 
-current_version="$(grep -E '^\$appVersion = "[^"]+";' config/app.php | head -n1 | sed -E 's/^\$appVersion = "([^"]+)";/\1/')"
+current_version="$(grep -E "$version_pattern" config/app.php | head -n1 | sed -E "s/${version_pattern}/\\2/")"
 if [[ "$current_version" == "$version" ]]; then
   echo "Error: app version is already '${version}'."
   exit 1
 fi
 
-sed -E -i 's|^\$appVersion = "[^"]+";|$appVersion = "'"${version}"'";|' config/app.php
+sed -E -i "s/${version_pattern}/\\\$appVersion = \\1${version}\\3;/" config/app.php
 
 if git diff --quiet -- config/app.php; then
   echo "Error: no changes applied to config/app.php."
