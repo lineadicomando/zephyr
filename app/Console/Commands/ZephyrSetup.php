@@ -6,6 +6,8 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Throwable;
 
 use function Laravel\Prompts\confirm;
@@ -416,6 +418,7 @@ class ZephyrSetup extends Command
             'BOOTSTRAP_ADMIN_PASSWORD' => $this->promptPasswordWithConfirmation(
                 label: 'Bootstrap admin password',
                 allowEmpty: false,
+                rule: PasswordRule::default(),
             ),
             'SEED_DEMO_DATA' => $seedDemoData ? 'true' : 'false',
         ];
@@ -594,6 +597,7 @@ class ZephyrSetup extends Command
     private function promptPasswordWithConfirmation(
         string $label,
         bool $allowEmpty = false,
+        ?PasswordRule $rule = null,
     ): string {
         while (true) {
             $first = password(label: "{$label} (hidden input)");
@@ -604,6 +608,14 @@ class ZephyrSetup extends Command
 
             if ($first === '') {
                 $this->error('Password cannot be empty.');
+
+                continue;
+            }
+
+            $validator = Validator::make(['password' => $first], ['password' => $rule ?? []]);
+
+            if ($validator->fails()) {
+                $this->error($validator->errors()->first('password'));
 
                 continue;
             }

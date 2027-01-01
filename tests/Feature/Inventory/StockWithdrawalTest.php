@@ -133,6 +133,14 @@ it('rejects non positive quantities', function (int $quantity) {
     expect(stockAt($this->inventory, $this->positionA))->toBe(5);
 })->with([0, -3]);
 
+it('requires the inventory of a movement item', function () {
+    movementItemsManager($this->transfer)
+        ->callAction(TestAction::make(CreateAction::class)->table(), ['stock' => 1])
+        ->assertHasFormErrors(['inventory_id' => 'required']);
+
+    expect($this->transfer->movement_items()->count())->toBe(0);
+});
+
 it('moves the available quantity between positions', function () {
     movementItemsManager($this->transfer)
         ->callAction(TestAction::make(CreateAction::class)->table(), [

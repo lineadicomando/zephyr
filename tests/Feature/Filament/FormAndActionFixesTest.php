@@ -20,6 +20,7 @@ use App\Filament\Resources\StockResource;
 use App\Filament\Resources\StockResource\Pages\ListStocks;
 use App\Filament\Resources\TaskResource;
 use App\Filament\Resources\UserResource\Pages\CreateUser;
+use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Models\Inventory;
 use App\Models\InventoryLocation;
 use App\Models\InventoryPosition;
@@ -131,6 +132,35 @@ it('validates email and password when creating users', function () {
         ])
         ->call('create')
         ->assertHasFormErrors(['email' => 'unique']);
+});
+
+it('rejects passwords that are too short', function () {
+    Livewire::test(CreateUser::class)
+        ->fillForm([
+            'name' => 'New user',
+            'email' => 'new@example.com',
+            'password' => 'short',
+            'password_confirmation' => 'short',
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['password']);
+
+    expect(User::query()->where('email', 'new@example.com')->exists())->toBeFalse();
+});
+
+it('keeps the password of a user edited without a new one', function () {
+    $account = User::factory()->create();
+    $account->scopes()->attach($this->scope);
+    $password = $account->password;
+
+    Livewire::test(EditUser::class, ['record' => $account->getRouteKey()])
+        ->fillForm(['name' => 'Renamed'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($account->fresh())
+        ->name->toBe('Renamed')
+        ->password->toBe($password);
 });
 
 it('rejects a second reorder rule for the same stock', function () {

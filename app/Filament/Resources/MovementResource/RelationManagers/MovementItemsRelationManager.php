@@ -56,6 +56,7 @@ class MovementItemsRelationManager extends RelationManager
             ->schema([
                 Select::make('inventory_id')
                     ->translateLabel()
+                    ->required()
                     ->searchable()
                     ->live()
                     ->afterStateUpdated(function ($state, Set $set) {

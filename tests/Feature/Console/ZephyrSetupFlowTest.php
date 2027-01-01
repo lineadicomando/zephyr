@@ -33,8 +33,9 @@ afterEach(function () {
  * temporary environment directory.
  *
  * @param  array<string, string>  $answers  answers overriding the defaults, by prompt label
+ * @param  string|null  $rejectedAdminPassword  admin password given before the valid one
  */
-function runZephyrSetup(object $test, array $answers = [], ?Closure $afterDatabaseQuestions = null): PendingCommand
+function runZephyrSetup(object $test, array $answers = [], ?Closure $afterDatabaseQuestions = null, ?string $rejectedAdminPassword = null): PendingCommand
 {
     $answers = [
         'Application environment' => 'production',
@@ -74,6 +75,8 @@ function runZephyrSetup(object $test, array $answers = [], ?Closure $afterDataba
         ->expectsQuestion('Backup archive password (leave empty to disable encryption) (hidden input)', $answers['Backup archive password (leave empty to disable encryption) (hidden input)'])
         ->expectsQuestion('Bootstrap admin name', $answers['Bootstrap admin name'])
         ->expectsQuestion('Bootstrap admin email', $answers['Bootstrap admin email'])
+        ->when($rejectedAdminPassword !== null, fn (PendingCommand $command): PendingCommand => $command
+            ->expectsQuestion('Bootstrap admin password (hidden input)', $rejectedAdminPassword))
         ->expectsQuestion('Bootstrap admin password (hidden input)', $answers['Bootstrap admin password (hidden input)'])
         ->expectsQuestion('Bootstrap admin password confirmation', $answers['Bootstrap admin password confirmation']);
 
@@ -120,4 +123,13 @@ it('removes the admin password from .env when seeding fails', function () {
     expect(fn () => $setup->run())->toThrow(QueryException::class);
 
     expect(Dotenv::parse(File::get("{$this->environmentPath}/.env"))['BOOTSTRAP_ADMIN_PASSWORD'])->toBe('');
+});
+
+it('asks again for an admin password that is too short', function () {
+    runZephyrSetup($this, rejectedAdminPassword: 'short')
+        ->expectsOutputToContain(__('validation.min.string', ['attribute' => 'password', 'min' => 8]))
+        ->assertSuccessful()
+        ->run();
+
+    expect(File::exists("{$this->environmentPath}/database.sqlite"))->toBeTrue();
 });

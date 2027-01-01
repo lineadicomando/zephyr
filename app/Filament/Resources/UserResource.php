@@ -20,6 +20,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
 
 class UserResource extends Resource
@@ -77,6 +78,7 @@ class UserResource extends Resource
                     ->autocomplete('off')
                     ->password()
                     ->required(fn (string $operation): bool => $operation === 'create')
+                    ->rule(Password::default())
                     ->confirmed(),
                 TextInput::make('password_confirmation')
                     ->password(),
