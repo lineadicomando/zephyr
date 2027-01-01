@@ -138,7 +138,7 @@ class AppPanelProvider extends PanelProvider
                 FilamentFullCalendarPlugin::make()
                     ->selectable()
                     ->editable()
-                    ->timezone(config('app.calendar_timezone'))
+                    ->timezone(config('app.timezone'))
                     ->locale(config('app.locale'))
                     ->config([
                         'initialView' => 'timeGridWeek',

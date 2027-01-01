@@ -117,7 +117,7 @@ it('fetches events that overlap the selected window', function () {
 });
 
 it('normalizes selected datetimes to calendar timezone for create dialog', function () {
-    config()->set('app.calendar_timezone', 'Europe/Rome');
+    config()->set('app.timezone', 'Europe/Rome');
     $widget = new TaskCalendarWidget;
 
     $method = new ReflectionMethod(TaskCalendarWidget::class, 'toCalendarTimezone');

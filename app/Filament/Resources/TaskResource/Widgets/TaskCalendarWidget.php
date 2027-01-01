@@ -138,8 +138,7 @@ class TaskCalendarWidget extends FullCalendarWidget
             return null;
         }
 
-        $timezone = config('app.calendar_timezone')
-            ?: FilamentFullCalendarPlugin::make()->getTimezone();
+        $timezone = config('app.timezone');
 
         $hasTimezoneDesignator = (bool) preg_match('/(Z|[+\-]\d{2}:\d{2})$/', $dateTime);
 

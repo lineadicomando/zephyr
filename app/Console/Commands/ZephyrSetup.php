@@ -179,7 +179,7 @@ class ZephyrSetup extends Command
         );
 
         $timezone = select(
-            label: 'Calendar timezone',
+            label: 'Timezone',
             options: [
                 'UTC' => 'UTC',
                 'Europe/Rome' => 'Europe/Rome',
@@ -189,14 +189,17 @@ class ZephyrSetup extends Command
                 'Asia/Tokyo' => 'Asia/Tokyo',
                 '__custom__' => 'Custom...',
             ],
-            default: $defaults['CALENDAR_TIMEZONE'] ?? 'UTC',
+            default: $defaults['CALENDAR_TIMEZONE'] ?? 'Europe/Rome',
         );
 
         if ($timezone === '__custom__') {
             $timezone = text(
-                label: 'Custom calendar timezone',
-                default: $defaults['CALENDAR_TIMEZONE'] ?? 'UTC',
+                label: 'Custom timezone',
+                default: $defaults['CALENDAR_TIMEZONE'] ?? 'Europe/Rome',
                 required: true,
+                validate: fn (string $value) => in_array($value, timezone_identifiers_list(), true)
+                    ? null
+                    : 'Use a valid time zone name, such as Europe/Paris.',
             );
         }
 
@@ -666,7 +669,7 @@ class ZephyrSetup extends Command
             'ZPH_WORK_DAYS' => 'app.work_schedule.days',
             'DATE_FORMAT' => 'app.date_format',
             'DATETIME_FORMAT' => 'app.datetime_format',
-            'CALENDAR_TIMEZONE' => 'app.calendar_timezone',
+            'CALENDAR_TIMEZONE' => 'app.timezone',
         ];
 
         foreach ($configKeys as $envKey => $configKey) {
@@ -674,6 +677,8 @@ class ZephyrSetup extends Command
                 config()->set($configKey, $effectiveEnv[$envKey]);
             }
         }
+
+        date_default_timezone_set(config('app.timezone'));
 
         if (($effectiveEnv['CACHE_STORE'] ?? null) === 'database') {
             config()->set(
