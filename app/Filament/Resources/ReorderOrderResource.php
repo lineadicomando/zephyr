@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\ReorderOrderResource\Pages;
 use App\Filament\Resources\ReorderOrderResource\RelationManagers\ItemsRelationManager;
 use App\Models\ReorderOrder;
+use App\Models\ReorderOrderItem;
 use App\Services\Reorders\ReorderOrderService;
 use App\Services\Reorders\ReorderProposalService;
 use Filament\Actions\Action;
@@ -13,6 +14,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -111,7 +113,21 @@ class ReorderOrderResource extends Resource
                     ->label(__('Mark received'))
                     ->icon('heroicon-o-check-circle')
                     ->visible(fn (ReorderOrder $record): bool => $record->status === ReorderOrder::STATUS_ORDERED)
-                    ->action(fn (ReorderOrder $record) => app(ReorderOrderService::class)->markReceived($record, auth()->id()))
+                    ->modalDescription(__('The received quantities are added to the stocks.'))
+                    ->schema(fn (ReorderOrder $record): array => $record->items()->with('stock.inventory_position')->get()
+                        ->map(fn (ReorderOrderItem $item): TextInput => TextInput::make("received_quantities.{$item->id}")
+                            ->label($item->stock->inventory_summary)
+                            ->helperText($item->stock->inventory_position?->path)
+                            ->default($item->expectedQuantity())
+                            ->required()
+                            ->integer()
+                            ->minValue(0))
+                        ->all())
+                    ->action(fn (array $data, ReorderOrder $record) => app(ReorderOrderService::class)->markReceived(
+                        $record,
+                        auth()->id(),
+                        array_map(intval(...), $data['received_quantities'] ?? []),
+                    ))
                     ->requiresConfirmation(),
                 Action::make('cancel')
                     ->authorize('transition')
